@@ -1,6 +1,5 @@
 import base64
 import json
-import os
 import time
 import uuid
 
@@ -9,6 +8,7 @@ import requests
 from api_input import ApiError, SOURCE_LIMIT, open_image
 
 JEV_MODEL = "MiniCPM-OCR-Jev"
+JEV_URL = "http://minicpm-ocr-jev:8030"
 CATEGORIES = {"text", "formula", "table"}
 
 
@@ -121,15 +121,10 @@ def score(images, request):
     if mode == "score_best":
         payload = items[0]
 
-    base = os.environ.get("OCR_JEV_URL", "").rstrip("/")
-    if not base:
-        raise ApiError(503, "scoringUnavailable", "server_error")
-    key = os.environ.get("OCR_JEV_API_KEY", "").strip()
-    headers = {"Authorization": f"Bearer {key}"} if key else {}
     try:
         with requests.Session() as session:
             session.trust_env = False
-            response = session.post(f"{base}/v1/rm/{mode}", json=payload, headers=headers,
+            response = session.post(f"{JEV_URL}/v1/rm/{mode}", json=payload,
                                     timeout=(5, 300), allow_redirects=False)
             if response.status_code in (400, 413, 422, 429):
                 raise ApiError(response.status_code, "scoringRequestRejected")

@@ -15,7 +15,6 @@ from __future__ import annotations
 import base64
 import io
 import json
-import os
 import urllib.error
 import urllib.request
 from typing import Dict, List, Optional
@@ -25,11 +24,8 @@ from PIL import Image
 # Skip the system proxy so a container proxy does not divert the local vLLM.
 _OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
-# Read the same variables as the SDK config (the engine section of minicpmvocr.yaml). Set them once at deploy time.
-VLLM_URL = (os.environ.get("OCR_VLLM_URL") or os.environ.get("VLLM_URL")
-            or "http://127.0.0.1:18499").rstrip("/")
-SERVED_MODEL = (os.environ.get("OCR_SERVED_MODEL_NAME") or os.environ.get("OCR_SERVED_NAME")
-                or "minicpm-ocr")
+VLLM_URL = "http://service_minicpm-ocr-1_0:18499"
+SERVED_MODEL = "minicpm-ocr"
 
 
 def _encode_image(image: Image.Image) -> str:
@@ -49,7 +45,6 @@ class OcrService:
                  model_name: str = SERVED_MODEL) -> None:
         self._url = vllm_url.rstrip("/")
         self._model = model_name
-        self._api_key = os.environ.get("OCR_API_KEY", "").strip()
         self._mm_kwargs = {
             "downsample_mode": "4x",
             "max_slice_nums": 9,
@@ -112,8 +107,6 @@ class OcrService:
 
     def _request(self, path: str, timeout: int, payload: Optional[Dict] = None) -> Dict:
         headers = {}
-        if self._api_key:
-            headers["Authorization"] = f"Bearer {self._api_key}"
         data = None
         if payload is not None:
             headers["Content-Type"] = "application/json"

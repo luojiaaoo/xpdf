@@ -11,18 +11,18 @@
 # compatible checkpoint and the image itself stays something you can rebuild
 # without 4 GB of context. Mount the weights and name them:
 #
-#   docker build -f serve/Dockerfile -t minicpm-ocr-jev-1-0:latest .
+#   docker build -f serve/Dockerfile -t minicpm-ocr-jev:latest .
 #
 #   docker run -d --name minicpm-ocr-jev --gpus '"device=0"' \
 #       -p 127.0.0.1:8030:8030 \
 #       -v /path/to/checkpoint:/weights:ro \
-#       minicpm-ocr-jev-1-0:latest 8030 /weights
+#       minicpm-ocr-jev:latest 8030 /weights
 #
 # Behind a slow link to pypi.org or to Playwright's CDN, pass mirrors -- without
 # them this build takes hours rather than minutes, almost all of it in two
 # downloads:
 #
-#   docker build -f serve/Dockerfile -t minicpm-ocr-jev-1-0:latest \
+#   docker build -f serve/Dockerfile -t minicpm-ocr-jev:latest \
 #       --build-arg PIP_INDEX_URL=https://<mirror>/simple \
 #       --build-arg PLAYWRIGHT_DOWNLOAD_HOST=https://<mirror> .
 #

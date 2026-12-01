@@ -20,8 +20,8 @@ LOG = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app):
     key = os.environ.get("API_SERVER_API_KEY", "").strip()
-    if not key or key in (os.environ.get("OCR_API_KEY", "").strip(), os.environ.get("OCR_JEV_API_KEY", "").strip()):
-        raise RuntimeError("Set API_SERVER_API_KEY to a key distinct from both model keys")
+    if not key:
+        raise RuntimeError("Set API_SERVER_API_KEY")
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     app.state.api_key = key.encode()
     app.state.pipeline = OcrPipeline()
@@ -140,9 +140,7 @@ def cancel_job(request: Request, id: str):
 
 @app.get("/v1/models")
 def models():
-    names = [MODEL_ID]
-    if os.environ.get("OCR_JEV_URL"):
-        names.append(jev.JEV_MODEL)
+    names = [MODEL_ID, jev.JEV_MODEL]
     return {"object": "list", "data": [{"id": name, "object": "model", "owned_by": "self-hosted"} for name in names]}
 
 

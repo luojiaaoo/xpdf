@@ -34,7 +34,6 @@ import hashlib
 import io
 import json
 import os
-import secrets
 import shutil
 import sys
 import tempfile
@@ -45,9 +44,8 @@ from pathlib import Path
 from typing import Any, Optional
 
 import httpx
-from fastapi import APIRouter, Depends, FastAPI, HTTPException
+from fastapi import APIRouter, FastAPI, HTTPException
 from fastapi.responses import JSONResponse
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from PIL import Image
 from pydantic import BaseModel, Field, model_validator
 
@@ -60,7 +58,6 @@ from rm_render import CATEGORIES, Candidate, render_candidates  # noqa: E402
 # ── settings ─────────────────────────────────────────────────────────────────
 
 VLLM_URL = os.environ.get("RM_VLLM_URL", "http://127.0.0.1:8026").rstrip("/")
-API_KEY = os.environ.get("API_KEY", "").encode("utf-8")
 #: What the backend calls this model. Asked for rather than assumed: the only
 #: name that works is the one `vllm serve` was started with, so a constant here
 #: is wrong in exactly the case nobody is watching -- the two halves started from
@@ -539,23 +536,7 @@ def _summarize(items: list[ScoreResultItem], thr: float, form: str) -> ScoreSumm
 
 # ── routes ───────────────────────────────────────────────────────────────────
 
-bearer = HTTPBearer(auto_error=False)
-
-
-async def require_api_key(
-    credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
-) -> None:
-    if (
-        credentials is None
-        or not secrets.compare_digest(credentials.credentials.encode("utf-8"), API_KEY)
-    ):
-        raise HTTPException(401, "Missing or invalid API key", headers={"WWW-Authenticate": "Bearer"})
-
-
-scoring_routes = APIRouter(
-    prefix="/v1/rm",
-    dependencies=[Depends(require_api_key)] if API_KEY else [],
-)
+scoring_routes = APIRouter(prefix="/v1/rm")
 
 
 @app.get("/healthz")

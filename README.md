@@ -1,6 +1,28 @@
-# MiniCPM-OCR API
+# xpdf
 
-默认地址为 `http://127.0.0.1:8966`。将部署时生成的 `API_SERVER_API_KEY` 设置为调用端的 `MODELBEST_API_KEY`，通过 Bearer 请求头发送。[部署说明](./DEPLOY.md)
+xpdf 使用 Docker Compose 部署 MiniCPM-OCR 和 JEV，提供图片与 PDF 文档解析、字段抽取和 OCR 结果评分 API。
+
+## 快速启动
+
+部署主机需要 Docker Compose、Git LFS 和支持 CUDA 12.9 的 NVIDIA GPU。在仓库根目录下载模型并复制配置。
+
+```bash
+bash script/download_model.sh
+cp .env.example .env
+```
+
+在 `.env` 中填写 `API_SERVER_API_KEY`，然后启动服务并检查 API 是否可用。
+
+```bash
+docker compose up -d --build --wait
+curl --fail-with-body http://127.0.0.1:8966/health
+```
+
+GPU 分配、端口和数据卷配置见 [部署说明](./DEPLOY.md)。
+
+## 调用方式
+
+默认端口为 `8966`。在部署主机上使用 `http://127.0.0.1:8966`，从其他机器调用时使用部署主机的地址。将部署时生成的 `API_SERVER_API_KEY` 设置为调用端的 `MODELBEST_API_KEY`，通过 Bearer 请求头发送。
 
 ```bash
 BASE_URL=http://127.0.0.1:8966

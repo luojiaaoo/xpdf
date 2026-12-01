@@ -14,7 +14,7 @@ from minicpmvocr.pipeline._response import RESPONSE_DIRNAME, rotation_record
 from minicpmvocr.pipeline.upright import build_upright_pool
 
 from api_input import ApiError
-from recognition_client import OcrService
+from recognition_client import SERVED_MODEL, VLLM_URL, OcrService
 
 DATA_DIR = Path(os.environ.get("OCRWEB_DATA_DIR", "/data"))
 MODEL_ID = "MiniCPM-OCR-1.0"
@@ -79,7 +79,8 @@ class OcrPipeline:
                 "run": {"run_root": temp, "run_tag": "result"},
                 "input": {"file_path": str(source)},
                 "engine": {
-                    "api_key": os.environ.get("OCR_API_KEY", "").strip(),
+                    "server_url": VLLM_URL,
+                    "model_name": SERVED_MODEL,
                     "startup_timeout_sec": int(os.environ.get("OCR_STARTUP_TIMEOUT_SEC", "15")),
                 },
                 "layout": {"use_seal_recognition": recognize_seal},

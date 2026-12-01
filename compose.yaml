@@ -8,35 +8,50 @@ services:
         reservations:
           devices:
             - driver: nvidia
-              device_ids: ["0"]
+              device_ids: ["${OCR_GPU_ID:-0}"]
               capabilities: [gpu]
-    ports:
-      - "8222:18499"
+    networks: [models]
+    expose: ["18499"]
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:18499/health', timeout=5).close()"]
+      interval: 30s
+      timeout: 10s
+      start_period: 10m
+      retries: 3
     ipc: host
     volumes:
-      - /data/model/openbmb/MiniCPM-OCR-1.0:/app/model
-      - /data/model/openbmb/MiniCPM-OCR-1.0-DSpark:/app/model-dspark
+      - type: bind
+        source: ./models/MiniCPM-OCR-1.0
+        target: /app/model
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./models/MiniCPM-OCR-1.0-DSpark
+        target: /app/model-dspark
+        read_only: true
+        bind:
+          create_host_path: false
     command: [
       "--model", "/app/model/",
       "--served-model-name", "minicpm-ocr",
       "--host", "0.0.0.0",
       "--port", "18499",
       "--max-model-len", "40960",
-      "--api-key", "WNOsuMKlKnrR",
       "--max-num-batched-tokens", "40960",
       "--max-num-seqs", "32",
       "--limit-mm-per-prompt", "{\"image\":36,\"video\":0}",
       "--attention-backend", "FLASH_ATTN",
       "--mm-encoder-attn-backend", "FLASH_ATTN",
       "--mm-processor-kwargs", "{\"downsample_mode\":\"4x\"}",
-      "--gpu-memory-utilization", "0.5",
+      "--gpu-memory-utilization", "${OCR_MODEL_GPU_MEM_UTIL:-0.5}",
       "--trust-request-mm-kwargs",
       "--speculative-config", "{\"method\":\"dspark\",\"model\":\"/app/model-dspark/\",\"num_speculative_tokens\":15,\"enable_adaptive_verification\":false}",
       "--default-chat-template-kwargs", "{\"enable_thinking\":false}"
     ]
 
-  minicpm-ocr-jev-1_0:
-    image: minicpm-ocr-jev-1_0:latest
+  minicpm-ocr-jev:
+    image: minicpm-ocr-jev:latest
     pull_policy: build
     build:
       context: ./minicpm-ocr-jev
@@ -46,9 +61,9 @@ services:
         PLAYWRIGHT_DOWNLOAD_HOST: https://npmmirror.com/mirrors/playwright
     command: ["8030", "/weights"]
     environment:
-      API_KEY: "WNOsuMKlKnrR"
-    ports:
-      - "8223:8030"
+      GPU_MEM_UTIL: "${OCR_JEV_GPU_MEM_UTIL:-0.35}"
+    networks: [models]
+    expose: ["8030"]
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8030/healthz"]
       interval: 30s
@@ -57,7 +72,7 @@ services:
       retries: 3
     volumes:
       - type: bind
-        source: /data/model/openbmb/MiniCPM-OCR-Jev
+        source: ./models/MiniCPM-OCR-Jev
         target: /weights
         read_only: true
         bind:
@@ -67,5 +82,43 @@ services:
         reservations:
           devices:
             - driver: nvidia
-              device_ids: ["0"]
+              device_ids: ["${OCR_GPU_ID:-0}"]
               capabilities: [gpu]
+
+  minicpm-ocr-server-1_0:
+    image: minicpm-ocr-server-1_0:latest
+    pull_policy: build
+    build: ./minicpm-ocr-server
+    init: true
+    restart: unless-stopped
+    networks: [default, models]
+    depends_on:
+      service_minicpm-ocr-1_0:
+        condition: service_healthy
+      minicpm-ocr-jev:
+        condition: service_healthy
+    ports:
+      - "${OCR_API_PORT:-8966}:8966"
+    environment:
+      API_SERVER_API_KEY: "${API_SERVER_API_KEY:?Set API_SERVER_API_KEY in the .env file next to compose.yaml}"
+      OCR_STARTUP_TIMEOUT_SEC: "${OCR_STARTUP_TIMEOUT_SEC:-15}"
+      OCR_LAYOUT_DEVICE: "cuda:0"
+      OCR_LAYOUT_WORKERS: "${OCR_LAYOUT_WORKERS:-1}"
+      OCR_UPRIGHT_DEVICE: "cpu"
+      OCR_UPRIGHT_WORKERS: "1"
+    volumes:
+      - ocr-api-data:/data
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["${OCR_GPU_ID:-0}"]
+              capabilities: [gpu]
+
+networks:
+  models:
+    internal: true
+
+volumes:
+  ocr-api-data:
