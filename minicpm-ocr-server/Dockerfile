@@ -38,43 +38,29 @@ RUN --mount=type=cache,target=/root/.cache/pip \
     python -m pip install --index-url "$PIP_INDEX_URL" \
         'minicpm-ocr[all]==1.0.5' fastapi uvicorn python-multipart
 
-ARG PADDLE_DEP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple
-# The USTC mirror redirects this wheel to a URL that can return HTTP 403.
-RUN --mount=type=cache,target=/root/.cache/pip \
-    python -m pip install --index-url "$PADDLE_DEP_INDEX_URL" --no-deps \
-        'nvidia-cuda-nvrtc-cu12==12.9.41; platform_system == "Linux" and platform_machine == "x86_64"'
-
-# Use the USTC mirror for cuDNN and cache its install separately.
-RUN --mount=type=cache,target=/root/.cache/pip \
-    python -m pip install --index-url "$PIP_INDEX_URL" --no-deps \
-        'nvidia-cudnn-cu12==9.9.0.52; platform_system == "Linux" and platform_machine == "x86_64"'
-
-ARG PADDLE_PACKAGE=paddlepaddle-gpu==3.3.0
 ARG PADDLE_NJU_INDEX_URL=https://mirror.nju.edu.cn/pypi/web/simple
-ARG PADDLE_TENCENT_INDEX_URL=https://mirrors.cloud.tencent.com/pypi/simple
+ARG PADDLE_PACKAGE=paddlepaddle-gpu==3.3.0
+ARG TARGETARCH
 
-# Preinstall the large wheels from the mirrors tested for Paddle 3.3.0 / CUDA 12.9.
+# Preinstall the large CUDA 12.9 wheels required by Paddle 3.3.0 on Linux x86-64.
 RUN --mount=type=cache,target=/root/.cache/pip \
-    if [ "$PADDLE_PACKAGE" = paddlepaddle-gpu==3.3.0 ]; then \
+    if [ "$TARGETARCH" = amd64 ] && [ "$PADDLE_PACKAGE" = paddlepaddle-gpu==3.3.0 ]; then \
         python -m pip install --index-url "$PADDLE_NJU_INDEX_URL" --no-deps \
-            'nvidia-cublas-cu12==12.9.0.13; platform_system == "Linux" and platform_machine == "x86_64"' \
-            'nvidia-cusolver-cu12==11.7.4.40; platform_system == "Linux" and platform_machine == "x86_64"' \
-            'nvidia-cusparselt-cu12==0.7.1; platform_system == "Linux" and platform_machine == "x86_64"' \
-            'nvidia-nccl-cu12==2.27.3; platform_system == "Linux" and platform_machine == "x86_64"'; \
-    fi
-
-RUN --mount=type=cache,target=/root/.cache/pip \
-    if [ "$PADDLE_PACKAGE" = paddlepaddle-gpu==3.3.0 ]; then \
-        python -m pip install --index-url "$PADDLE_TENCENT_INDEX_URL" --no-deps \
-            'nvidia-cufft-cu12==11.4.0.6; platform_system == "Linux" and platform_machine == "x86_64"' \
-            'nvidia-curand-cu12==10.3.10.19; platform_system == "Linux" and platform_machine == "x86_64"' \
-            'nvidia-cusparse-cu12==12.5.9.5; platform_system == "Linux" and platform_machine == "x86_64"' \
-            'nvidia-nvjitlink-cu12==12.9.41; platform_system == "Linux" and platform_machine == "x86_64"'; \
+            nvidia-cublas-cu12==12.9.0.13 \
+            nvidia-cuda-nvrtc-cu12==12.9.41 \
+            nvidia-cudnn-cu12==9.9.0.52 \
+            nvidia-cufft-cu12==11.4.0.6 \
+            nvidia-curand-cu12==10.3.10.19 \
+            nvidia-cusolver-cu12==11.7.4.40 \
+            nvidia-cusparse-cu12==12.5.9.5 \
+            nvidia-cusparselt-cu12==0.7.1 \
+            nvidia-nccl-cu12==2.27.3 \
+            nvidia-nvjitlink-cu12==12.9.41; \
     fi
 
 ARG PADDLE_INDEX=https://www.paddlepaddle.org.cn/packages/stable/cu129/
 RUN --mount=type=cache,target=/root/.cache/pip \
-    python -m pip install --index-url "$PADDLE_INDEX" --extra-index-url "$PADDLE_TENCENT_INDEX_URL" "$PADDLE_PACKAGE" \
+    python -m pip install --index-url "$PADDLE_INDEX" --extra-index-url "$PADDLE_NJU_INDEX_URL" "$PADDLE_PACKAGE" \
     && python -m pip check
 
 WORKDIR /app/backend
