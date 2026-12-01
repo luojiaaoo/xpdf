@@ -1,0 +1,71 @@
+services:
+  service_minicpm-ocr-1_0:
+    image: m.daocloud.io/docker.io/vllm/vllm-openai:v0.34.0
+    container_name: vllm_minicpm-ocr-1_0
+    restart: always
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["0"]
+              capabilities: [gpu]
+    ports:
+      - "8222:18499"
+    ipc: host
+    volumes:
+      - /data/model/openbmb/MiniCPM-OCR-1.0:/app/model
+      - /data/model/openbmb/MiniCPM-OCR-1.0-DSpark:/app/model-dspark
+    command: [
+      "--model", "/app/model/",
+      "--served-model-name", "minicpm-ocr",
+      "--host", "0.0.0.0",
+      "--port", "18499",
+      "--max-model-len", "40960",
+      "--api-key", "WNOsuMKlKnrR",
+      "--max-num-batched-tokens", "40960",
+      "--max-num-seqs", "32",
+      "--limit-mm-per-prompt", "{\"image\":36,\"video\":0}",
+      "--attention-backend", "FLASH_ATTN",
+      "--mm-encoder-attn-backend", "FLASH_ATTN",
+      "--mm-processor-kwargs", "{\"downsample_mode\":\"4x\"}",
+      "--gpu-memory-utilization", "0.5",
+      "--trust-request-mm-kwargs",
+      "--speculative-config", "{\"method\":\"dspark\",\"model\":\"/app/model-dspark/\",\"num_speculative_tokens\":15,\"enable_adaptive_verification\":false}",
+      "--default-chat-template-kwargs", "{\"enable_thinking\":false}"
+    ]
+
+  minicpm-ocr-jev-1_0:
+    image: minicpm-ocr-jev-1_0:latest
+    pull_policy: build
+    build:
+      context: ./minicpm-ocr-jev
+      dockerfile: serve/Dockerfile
+      args:
+        PIP_INDEX_URL: https://mirrors.ustc.edu.cn/pypi/simple
+        PLAYWRIGHT_DOWNLOAD_HOST: https://npmmirror.com/mirrors/playwright
+    command: ["8030", "/weights"]
+    environment:
+      API_KEY: "WNOsuMKlKnrR"
+    ports:
+      - "8223:8030"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8030/healthz"]
+      interval: 30s
+      timeout: 10s
+      start_period: 10m
+      retries: 3
+    volumes:
+      - type: bind
+        source: /data/model/openbmb/MiniCPM-OCR-Jev
+        target: /weights
+        read_only: true
+        bind:
+          create_host_path: false
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["0"]
+              capabilities: [gpu]
