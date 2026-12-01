@@ -38,10 +38,16 @@ RUN --mount=type=cache,target=/root/.cache/pip \
     python -m pip install --index-url "$PIP_INDEX_URL" \
         'minicpm-ocr[all]==1.0.5' fastapi uvicorn python-multipart
 
+ARG PADDLE_DEP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple
+# The USTC mirror redirects this wheel to a URL that can return HTTP 403.
+RUN --mount=type=cache,target=/root/.cache/pip \
+    python -m pip install --index-url "$PADDLE_DEP_INDEX_URL" --no-deps \
+        'nvidia-cuda-nvrtc-cu12==12.9.41; platform_system == "Linux" and platform_machine == "x86_64"'
+
 ARG PADDLE_PACKAGE=paddlepaddle-gpu==3.3.0
 ARG PADDLE_INDEX=https://www.paddlepaddle.org.cn/packages/stable/cu129/
 RUN --mount=type=cache,target=/root/.cache/pip \
-    python -m pip install --index-url "$PADDLE_INDEX" --extra-index-url "$PIP_INDEX_URL" "$PADDLE_PACKAGE" \
+    python -m pip install --index-url "$PADDLE_INDEX" --extra-index-url "$PADDLE_DEP_INDEX_URL" "$PADDLE_PACKAGE" \
     && python -m pip check
 
 WORKDIR /app/backend
