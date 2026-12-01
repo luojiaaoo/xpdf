@@ -1,5 +1,9 @@
 FROM python:3.12-slim-bookworm
 
+ARG DEBIAN_MIRROR=https://mirrors.ustc.edu.cn
+ARG PIP_INDEX_URL=https://mirrors.ustc.edu.cn/pypi/simple
+ARG PIP_DISABLE_PIP_VERSION_CHECK=1
+
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     OCRWEB_DATA_DIR=/data \
@@ -7,9 +11,12 @@ ENV PYTHONUNBUFFERED=1 \
     OCR_UPRIGHT_DIR=/opt/models/paddle_upright \
     PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK=True
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-        ca-certificates curl libgl1 libglib2.0-0 libgomp1 \
-    && rm -rf /var/lib/apt/lists/*
+RUN --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+    sed -Ei "s@^(URIs: )https?://deb\.debian\.org/@\1${DEBIAN_MIRROR%/}/@" \
+        /etc/apt/sources.list.d/debian.sources \
+    && apt-get -o APT::Update::Error-Mode=any update \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates curl libgl1 libglib2.0-0 libgomp1
 
 ARG PADDLE_MODEL_BASE=https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0
 RUN set -eu; \
@@ -28,12 +35,13 @@ RUN set -eu; \
     rm /tmp/model.tar
 
 RUN --mount=type=cache,target=/root/.cache/pip \
-    python -m pip install 'minicpm-ocr[all]==1.0.5' fastapi uvicorn python-multipart
+    python -m pip install --index-url "$PIP_INDEX_URL" \
+        'minicpm-ocr[all]==1.0.5' fastapi uvicorn python-multipart
 
 ARG PADDLE_PACKAGE=paddlepaddle-gpu==3.3.0
 ARG PADDLE_INDEX=https://www.paddlepaddle.org.cn/packages/stable/cu129/
 RUN --mount=type=cache,target=/root/.cache/pip \
-    python -m pip install --index-url "$PADDLE_INDEX" --extra-index-url https://pypi.org/simple "$PADDLE_PACKAGE" \
+    python -m pip install --index-url "$PADDLE_INDEX" --extra-index-url "$PIP_INDEX_URL" "$PADDLE_PACKAGE" \
     && python -m pip check
 
 WORKDIR /app/backend
